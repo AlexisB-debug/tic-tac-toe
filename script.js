@@ -53,9 +53,10 @@ const GameController = (() => {
     const isGameActive = () => players.length > 0 && !gameOver;
 
     const checkWinner = (board) => {
-        for (const [a, b, c] of winningCombos) {
+        for (const combo of winningCombos) {
+            const [a, b, c] = combo;
             if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-                return board[a];
+                return combo;
             }
         }
         return null;
@@ -72,10 +73,11 @@ const GameController = (() => {
         }
 
         const currentBoard = Gameboard.getBoard();
+        const winningCombo = checkWinner(currentBoard);
 
-        if (checkWinner(currentBoard)) {
+        if (winningCombo) {
             gameOver = true;
-            return { status: "win", winner: currentPlayer };
+            return { status: "win", winner: currentPlayer, winningCombo };
         }
 
         if (checkTie(currentBoard)) {
@@ -111,6 +113,16 @@ const DisplayController = (() => {
         });
     };
 
+    const highlightWinningCells = (combo) => {
+        combo.forEach((index) => {
+            cells[index].classList.add("winning-cell");
+        });
+    };
+
+    const clearHighlights = () => {
+        cells.forEach((cell) => cell.classList.remove("winning-cell"));
+    };
+
     const handleCellClick = (e) => {
         const index = Number(e.target.dataset.index);
         const result = GameController.playRound(index);
@@ -120,6 +132,7 @@ const DisplayController = (() => {
         renderBoard();
 
         if (result.status === "win") {
+            highlightWinningCells(result.winningCombo);
             updateStatus(`Congratulations ${result.winner.name}! You win!`);
         } else if (result.status === "tie") {
             updateStatus("It's a tie!")
@@ -130,10 +143,8 @@ const DisplayController = (() => {
 
     const handleStartGame = (e) => {
         e.preventDefault();
-        GameController.startGame(
-            p1Input.value.trim(),
-            p2Input.value.trim()
-        );
+        clearHighlights();
+        GameController.startGame(p1Input.value.trim(), p2Input.value.trim());
         renderBoard();
 
         const firstPlayer = GameController.getCurrentPlayer();
@@ -142,7 +153,6 @@ const DisplayController = (() => {
     };
 
     cells.forEach((cell) => cell.addEventListener("click", handleCellClick));
-
     playerForm.addEventListener("submit", handleStartGame);
 
     renderBoard();

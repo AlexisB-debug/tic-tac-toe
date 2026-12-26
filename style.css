@@ -82,3 +82,9 @@ input, button {
     cursor: not-allowed;
     color: #0f172a;
 }
+
+.cell.winning-cell {
+    background-color: #bbf7d0 !important;
+    border-color: #16a34a;
+    color: #15803d;
+}
