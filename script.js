@@ -23,44 +23,127 @@ const Gameboard = (() => {
 })();
 
 const GameController = (() => {
-    const players = [
-        Player("Player 1", "X"),
-        Player("Player 2", "O")
-    ];
+    let players = [];
     let currentPlayerIndex = 0;
+    let gameOver = false;
 
-    const getCurrentPlayer = () => players[currentPlayerIndex];
+    const winningCombos = [
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+        [0, 3, 6],
+        [1, 4, 7],
+        [2, 5, 8],
+        [0, 4, 8],
+        [2, 4, 6]
+    ];
 
-    const playRound = (index) => {
-        const currentPlayer = getCurrentPlayer();
-        const moveSuccessful = Gameboard.placeMark(index, currentPlayer.marker);
-
-        if (!moveSuccessful) return false;
-
-        currentPlayerIndex = currentPlayerIndex === 0 ? 1 : 0;
-        return true;
+    const startGame = (p1Name, p2Name) => {
+        players = [
+            Player(p1Name || "Player 1", "X"),
+            Player(p2Name || "Player 2", "O")
+        ];
+        currentPlayerIndex = 0;
+        gameOver = false;
+        Gameboard.reset();
     };
 
-    return { playRound, getCurrentPlayer };
+    const getCurrentPlayer = () => players[currentPlayerIndex];
+    const isGameOver = () => gameOver;
+    const isGameActive = () => players.length > 0 && !gameOver;
+
+    const checkWinner = (board) => {
+        for (const [a, b, c] of winningCombos) {
+            if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                return board[a];
+            }
+        }
+        return null;
+    };
+
+    const checkTie = (board) => board.every((cell) => cell !== "");
+
+    const playRound = (index) => {
+        if (!isGameActive()) return { status: "inactive" };
+
+        const currentPlayer = getCurrentPlayer();
+        if (!Gameboard.placeMark(index, currentPlayer.marker)) {
+            return { status: "invalid" };
+        }
+
+        const currentBoard = Gameboard.getBoard();
+
+        if (checkWinner(currentBoard)) {
+            gameOver = true;
+            return { status: "win", winner: currentPlayer };
+        }
+
+        if (checkTie(currentBoard)) {
+            gameOver = true;
+            return { status: "tie" };
+        }
+
+        currentPlayerIndex = currentPlayerIndex === 0 ? 1 : 0;
+        return { status: "next", nextPlayer: getCurrentPlayer() };
+    };
+
+    return { startGame, playRound, getCurrentPlayer, isGameOver, isGameActive };
 })();
 
 const DisplayController = (() => {
     const cells = document.querySelectorAll(".cell");
+    const statusDisplay = document.querySelector("#status-display");
+    const playerForm = document.querySelector("#player-form");
+    const p1Input = document.querySelector("#player1-name");
+    const p2Input = document.querySelector("#player2-name");
+
+    const updateStatus = (message) => {
+        statusDisplay.textContent = message;
+    };
 
     const renderBoard = () => {
         const board = Gameboard.getBoard();
+        const active = GameController.isGameActive();
+
         cells.forEach((cell, index) => {
             cell.textContent = board[index];
+            cell.disabled = board[index] !== "" || !active;
         });
     };
 
     const handleCellClick = (e) => {
         const index = Number(e.target.dataset.index);
-        if (GameController.playRound(index)) {
-            renderBoard();
+        const result = GameController.playRound(index);
+
+        if (result.status === "invalid" || result.status === "inactive") return;
+
+        renderBoard();
+
+        if (result.status === "win") {
+            updateStatus(`Congratulations ${result.winner.name}! You win!`);
+        } else if (result.status === "tie") {
+            updateStatus("It's a tie!")
+        } else if (result.status === "next") {
+            updateStatus(`${result.nextPlayer.name}'s turn (${result.nextPlayer.marker})`);
         }
     };
 
+    const handleStartGame = (e) => {
+        e.preventDefault();
+        GameController.startGame(
+            p1Input.value.trim(),
+            p2Input.value.trim()
+        );
+        renderBoard();
+
+        const firstPlayer = GameController.getCurrentPlayer();
+
+        updateStatus(`${firstPlayer.name}'s turn (${firstPlayer.marker})`);
+    };
+
     cells.forEach((cell) => cell.addEventListener("click", handleCellClick));
+
+    playerForm.addEventListener("submit", handleStartGame);
+
     renderBoard();
 })();
